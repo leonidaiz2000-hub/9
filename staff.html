@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Staff - Заказы и Стоп-лист</title>
+  <style>
+    body { background: #0f1a14; color: #f0e6d2; font-family: sans-serif; display: grid; grid-template-columns: 1fr 350px; gap: 20px; padding: 20px; }
+    .orders-section, .stop-list-section { background: rgba(26,42,30,0.9); padding: 20px; border-radius: 20px; border: 1px solid #d4b78c44; }
+    .order-card { background: #1a2a1e; border-left: 5px solid #d4b78c; padding: 15px; margin-bottom: 15px; border-radius: 10px; }
+    .btn { padding: 8px 15px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; margin: 5px 2px; }
+    .btn-new { background: #d4b78c; }
+    .btn-work { background: #1976d2; color: white; }
+    .btn-ready { background: #2e7d32; color: white; }
+    .btn-done { background: #555; color: white; }
+    .stop-item { display: flex; justify-content: space-between; padding: 10px; border-bottom: 1px solid #333; }
+    .badge { padding: 2px 6px; border-radius: 4px; font-size: 12px; background: #d4b78c; color: #1a2a1e; }
+  </style>
+</head>
+<body>
+  <div class="orders-section">
+    <h2>📋 Активные заказы</h2>
+    <div id="ordersContainer"></div>
+  </div>
+
+  <div class="stop-list-section">
+    <h2>🚫 Управление меню</h2>
+    <div id="stopListContainer"></div>
+  </div>
+
+  <script>
+    function render() {
+      // 1. Рендер заказов
+      const orders = JSON.parse(localStorage.getItem('staffOrders') || '[]');
+      const oContainer = document.getElementById('ordersContainer');
+      oContainer.innerHTML = orders.filter(o => o.status !== 'completed').map(o => `
+        <div class="order-card">
+          <div style="display:flex; justify-content:space-between">
+            <strong>Заказ #${o.id}</strong>
+            <span class="badge">${o.status}</span>
+          </div>
+          <p>${o.clientName} (${o.phone})</p>
+          <div style="font-size:14px; color:#aaa">${o.items}</div>
+          <p><strong>Итого: ${o.total} ₽</strong></p>
+          <button class="btn btn-new" onclick="updateStatus('${o.id}', 'cooking')">В работе</button>
+          <button class="btn btn-ready" onclick="updateStatus('${o.id}', 'ready')">Готов к выдаче</button>
+          <button class="btn btn-done" onclick="updateStatus('${o.id}', 'completed')">Выдан</button>
+        </div>
+      `).join('');
+
+      // 2. Рендер стоп-листа
+      const menu = JSON.parse(localStorage.getItem('fullMenuItems') || '[]');
+      const stopList = JSON.parse(localStorage.getItem('menuAvailability') || '{}');
+      const sContainer = document.getElementById('stopListContainer');
+      sContainer.innerHTML = menu.map(item => {
+        const isAvailable = stopList[item.name] !== false;
+        return `
+          <div class="stop-item">
+            <span>${item.name}</span>
+            <button class="btn" style="background:${isAvailable?'#c62828':'#2e7d32'}; color:white" 
+                    onclick="toggleItem('${item.name}')">
+              ${isAvailable ? 'На стоп' : 'Вернуть'}
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.updateStatus = (id, newStatus) => {
+      let orders = JSON.parse(localStorage.getItem('staffOrders') || '[]');
+      let order = orders.find(o => o.id == id);
+      if (order) order.status = newStatus;
+      localStorage.setItem('staffOrders', JSON.stringify(orders));
+      render();
+    };
+
+    window.toggleItem = (name) => {
+      let stopList = JSON.parse(localStorage.getItem('menuAvailability') || '{}');
+      stopList[name] = (stopList[name] === false); 
+      localStorage.setItem('menuAvailability', JSON.stringify(stopList));
+      render();
+    };
+
+    setInterval(render, 2000);
+    render();
+  </script>
+</body>
+</html>

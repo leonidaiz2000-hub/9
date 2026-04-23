@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Админ - Управление меню</title>
+  <style>
+    body { background: #0a1418; color: #f0e6d2; font-family: sans-serif; padding: 20px; }
+    .container { max-width: 800px; margin: 0 auto; }
+    .form-box { background: #1a2a1e; padding: 25px; border-radius: 20px; border: 1px solid #d4b78c; margin-bottom: 30px; }
+    input, select, textarea { width: 100%; padding: 12px; margin: 8px 0; background: #0f1a14; border: 1px solid #d4b78c; color: white; border-radius: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .btn-save { background: #2e7d32; color: white; padding: 15px; width: 100%; border: none; border-radius: 15px; font-weight: bold; cursor: pointer; }
+    .item-list img { width: 50px; height: 50px; object-fit: cover; border-radius: 5px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    th, td { padding: 10px; text-align: left; border-bottom: 1px solid #333; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🔧 Панель Администратора</h1>
+    
+    <div class="form-box">
+      <h3>Добавить новую позицию</h3>
+      <input type="text" id="name" placeholder="Название блюда">
+      <div class="grid-4">
+        <input type="number" id="price" placeholder="Цена (₽)">
+        <select id="category">
+          <option value="coffee">Кофе</option>
+          <option value="dessert">Десерты</option>
+          <option value="pastries">Выпечка</option>
+        </select>
+        <input type="text" id="weight" placeholder="Вес/Объем (г/мл)">
+        <label style="display:flex; align-items:center; font-size:12px;">
+            <input type="checkbox" id="hasSyrups" style="width:20px;"> Сиропы (+30₽)
+        </label>
+      </div>
+      <div class="grid-4">
+        <input type="number" id="cal" placeholder="Ккал">
+        <input type="number" id="prot" placeholder="Белки">
+        <input type="number" id="fat" placeholder="Жиры">
+        <input type="number" id="carb" placeholder="Угл.">
+      </div>
+      <textarea id="desc" placeholder="Описание блюда..."></textarea>
+      <input type="file" id="img" accept="image/*">
+      <button class="btn-save" onclick="saveItem()">💾 Сохранить в меню</button>
+    </div>
+
+    <h3>Текущее меню</h3>
+    <table id="adminTable">
+      <thead><tr><th>Фото</th><th>Название</th><th>Цена</th><th>Удалить</th></tr></thead>
+      <tbody id="menuList"></tbody>
+    </table>
+  </div>
+
+  <script>
+    function saveItem() {
+      const file = document.getElementById('img').files[0];
+      if (!file) return alert("Выберите фото!");
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const items = JSON.parse(localStorage.getItem('fullMenuItems') || '[]');
+        items.push({
+          id: Date.now(),
+          name: document.getElementById('name').value,
+          price: Number(document.getElementById('price').value),
+          category: document.getElementById('category').value,
+          weight: document.getElementById('weight').value,
+          hasSyrups: document.getElementById('hasSyrups').checked,
+          cal: document.getElementById('cal').value,
+          prot: document.getElementById('prot').value,
+          fat: document.getElementById('fat').value,
+          carb: document.getElementById('carb').value,
+          desc: document.getElementById('desc').value,
+          img: e.target.result
+        });
+        localStorage.setItem('fullMenuItems', JSON.stringify(items));
+        location.reload();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function render() {
+      const items = JSON.parse(localStorage.getItem('fullMenuItems') || '[]');
+      const list = document.getElementById('menuList');
+      list.innerHTML = items.map((item, idx) => `
+        <tr>
+          <td><img src="${item.img}"></td>
+          <td>${item.name}</td>
+          <td>${item.price} ₽</td>
+          <td><button onclick="removeItem(${idx})">❌</button></td>
+        </tr>
+      `).join('');
+    }
+
+    window.removeItem = (idx) => {
+        const items = JSON.parse(localStorage.getItem('fullMenuItems') || '[]');
+        items.splice(idx, 1);
+        localStorage.setItem('fullMenuItems', JSON.stringify(items));
+        render();
+    };
+
+    render();
+  </script>
+</body>
+</html>

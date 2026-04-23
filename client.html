@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Лесная Кофейня - Меню</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; font-family: system-ui, sans-serif; }
+    body { background: #0f1a14; color: #f0e6d2; overflow-x: hidden; }
+    
+    /* 3D Loader */
+    #loader {
+      position: fixed; top:0; left:0; width:100%; height:100%; background:#0f1a14;
+      z-index:10000; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    }
+    #canvas-container { width:100%; height:300px; }
+    .loader-title { margin-top:20px; font-weight:bold; color:#d4b78c; letter-spacing:3px; }
+
+    /* UI */
+    .header { padding:25px; text-align:center; background:rgba(26,42,30,0.95); position:sticky; top:0; z-index:100; border-bottom:1px solid #d4b78c44; }
+    .categories { display:flex; gap:10px; overflow-x:auto; padding:15px; background:#1a2a1e; }
+    .cat-btn { padding:8px 20px; border-radius:20px; border:1px solid #d4b78c; background:none; color:#d4b78c; cursor:pointer; white-space:nowrap; }
+    .cat-btn.active { background:#d4b78c; color:#1a2a1e; }
+
+    .menu-grid { display:grid; grid-template-columns:1fr 1fr; gap:15px; padding:15px; }
+    .card { background:#1a2a1e; border-radius:20px; overflow:hidden; border:1px solid #ffffff11; position:relative; }
+    .card img { width:100%; height:150px; object-fit:cover; }
+    .card-info { padding:12px; }
+    .card-price { color:#d4b78c; font-weight:bold; font-size:1.1rem; margin-top:5px; }
+    .card-nutr { font-size:10px; color:#888; margin-top:5px; }
+
+    /* Корзина и профиль */
+    .cart-btn { position:fixed; bottom:25px; right:25px; width:65px; height:65px; background:#d4b78c; border-radius:50%; display:flex; align-items:center; justify-content:center; box-shadow:0 10px 30px rgba(0,0,0,0.5); z-index:500; cursor:pointer; }
+    .modal { position:fixed; inset:0; background:rgba(0,0,0,0.95); z-index:1000; display:none; padding:20px; overflow-y:auto; }
+    
+    .syrup-select { margin-top:10px; font-size:12px; background:#0f1a14; color:#d4b78c; border:1px solid #d4b78c; padding:5px; border-radius:5px; }
+    
+    #readyBanner { position:fixed; top:20px; left:50%; transform:translateX(-50%); width:90%; background:#2e7d32; padding:20px; border-radius:20px; color:white; font-weight:bold; text-align:center; display:none; z-index:2000; box-shadow:0 10px 40px rgba(0,0,0,0.5); border:2px solid white; }
+  </style>
+</head>
+<body>
+
+<div id="readyBanner">☕ Ваш заказ готов к выдаче! <br> <button onclick="this.parentElement.style.display='none'" style="margin-top:10px; padding:5px 20px;">ОК</button></div>
+
+<div id="loader">
+    <div id="canvas-container"></div>
+    <div class="loader-title">ПРОРАСТАЕМ...</div>
+</div>
+
+<div id="app">
+    <div class="header">
+        <h1>🌲 Лесная Кофейня</h1>
+        <div id="profile-info" style="font-size:12px; margin-top:10px; color:#d4b78c;"></div>
+    </div>
+
+    <div class="categories">
+        <button class="cat-btn active" onclick="setCat('all')">Все меню</button>
+        <button class="cat-btn" onclick="setCat('coffee')">Кофе</button>
+        <button class="cat-btn" onclick="setCat('dessert')">Десерты</button>
+        <button class="cat-btn" onclick="setCat('pastries')">Выпечка</button>
+        <button class="cat-btn" onclick="showProfile()">👤 Профиль</button>
+    </div>
+
+    <div class="menu-grid" id="menuGrid"></div>
+
+    <div class="cart-btn" onclick="showCart()">🛒</div>
+</div>
+
+<!-- Модалка профиля -->
+<div id="profileModal" class="modal">
+    <h2>Профиль</h2>
+    <div id="authForm">
+        <input type="text" id="pName" placeholder="Ваше имя" style="width:100%; padding:15px; margin:10px 0;">
+        <input type="tel" id="pPhone" placeholder="Номер телефона" style="width:100%; padding:15px; margin:10px 0;">
+        <button onclick="login()" style="width:100%; padding:15px; background:#d4b78c;">Войти</button>
+    </div>
+    <div id="userCabinet" style="display:none;">
+        <h3 id="hiName"></h3>
+        <button id="repeatBtn" style="display:none; width:100%; padding:15px; background:#a67c5d; margin:10px 0;">Мне как обычно (Повторить)</button>
+        <h4>История заказов:</h4>
+        <div id="history"></div>
+    </div>
+    <br><button onclick="closeModals()" style="color:white;">Назад</button>
+</div>
+
+<!-- Модалка корзины -->
+<div id="cartModal" class="modal">
+    <h2>Ваш заказ</h2>
+    <div id="cartItems"></div>
+    <hr style="margin:20px 0;">
+    <h3 id="cartTotal">Итого: 0 ₽</h3>
+    <button onclick="checkout()" style="width:100%; padding:18px; background:#2e7d32; color:white; font-weight:bold; margin-top:20px;">Оформить заказ</button>
+    <button onclick="clearCart()" style="width:100%; padding:10px; background:#c62828; color:white; margin-top:10px;">Очистить всё</button>
+    <br><br><button onclick="closeModals()" style="color:white;">Назад</button>
+</div>
+
+<script>
+    let scene, camera, renderer, cup;
+    let currentCat = 'all';
+    let cart = [];
+    let user = JSON.parse(localStorage.getItem('user')) || null;
+
+    // --- 3D ЛОГИКА ---
+    function init3D() {
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(45, window.innerWidth/300, 0.1, 1000);
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, 300);
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        scene.add(new THREE.AmbientLight(0xffffff, 1));
+        const light = new THREE.DirectionalLight(0xffffff, 1);
+        light.position.set(5, 5, 5);
+        scene.add(light);
+
+        const loader = new THREE.GLTFLoader();
+        loader.load('./models/your_model.glb', (gltf) => {
+            cup = gltf.scene;
+            
+            // Убираем стены/пол (оставляем только Mesh)
+            cup.traverse((child) => {
+                if (child.isMesh) {
+                    if (child.name.toLowerCase().includes('floor') || child.name.toLowerCase().includes('wall')) {
+                        child.visible = false;
+                    }
+                }
+            });
+
+            scene.add(cup);
+            cup.scale.set(1.5, 1.5, 1.5);
+            cup.rotation.x = 0.2; // Легкий наклон для красоты
+        });
+
+        camera.position.z = 5;
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (cup) {
+                // Вращение слева направо (Y), замедленное в 4 раза (0.005 вместо 0.02)
+                cup.rotation.y += 0.005; 
+            }
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        setTimeout(() => {
+            document.getElementById('loader').style.display = 'none';
+        }, 5000);
+    }
+
+    // --- ЛОГИКА МЕНЮ ---
+    function renderMenu() {
+        const menu = JSON.parse(localStorage.getItem('fullMenuItems') || '[]');
+        const stopList = JSON.parse(localStorage.getItem('menuAvailability') || '{}');
+        const grid = document.getElementById('menuGrid');
+        grid.innerHTML = '';
+
+        menu.filter(item => (currentCat === 'all' || item.category === currentCat) && stopList[item.name] !== false)
+            .forEach(item => {
+                grid.innerHTML += `
+                    <div class="card" onclick="addToCart(${item.id})">
+                        <img src="${item.img}">
+                        <div class="card-info">
+                            <strong>${item.name}</strong>
+                            <div class="card-nutr">${item.weight} | К:${item.cal} Б:${item.prot} Ж:${item.fat} У:${item.carb}</div>
+                            <div class="card-price">${item.price} ₽</div>
+                            ${item.hasSyrups ? '<div style="font-size:9px; color:#d4b78c;">Можно добавить сироп</div>' : ''}
+                        </div>
+                    </div>
+                `;
+            });
+    }
+
+    window.addToCart = (id) => {
+        const menu = JSON.parse(localStorage.getItem('fullMenuItems') || '[]');
+        const item = menu.find(i => i.id == id);
+        const cartItem = { ...item, cartId: Date.now(), syrups: [] };
+        cart.push(cartItem);
+        alert(`Добавлено: ${item.name}`);
+    };
+
+    function showCart() {
+        const modal = document.getElementById('cartModal');
+        const container = document.getElementById('cartItems');
+        modal.style.display = 'block';
+        
+        let total = 0;
+        container.innerHTML = cart.map((item, idx) => {
+            let itemPrice = item.price + (item.syrups.length * 30);
+            total += itemPrice;
+            return `
+                <div style="background:#1a2a1e; padding:15px; border-radius:15px; margin-bottom:10px;">
+                    <div style="display:flex; justify-content:space-between">
+                        <strong>${item.name}</strong>
+                        <span>${itemPrice} ₽</span>
+                    </div>
+                    ${item.hasSyrups ? `
+                        <select class="syrup-select" onchange="addSyrup(${idx}, this.value)">
+                            <option value="">+ Добавить сироп (30₽)</option>
+                            <option value="Caramel">Карамель</option>
+                            <option value="Vanilla">Ваниль</option>
+                            <option value="Nut">Орех</option>
+                        </select>
+                        <div style="font-size:10px;">${item.syrups.join(', ')}</div>
+                    ` : ''}
+                    <button onclick="removeFromCart(${idx})" style="color:#c62828; border:none; background:none; margin-top:10px;">Удалить</button>
+                </div>
+            `;
+        }).join('');
+        document.getElementById('cartTotal').textContent = `Итого: ${total} ₽`;
+    }
+
+    window.addSyrup = (idx, val) => {
+        if(val) {
+            cart[idx].syrups.push(val);
+            showCart();
+        }
+    };
+
+    window.removeFromCart = (idx) => { cart.splice(idx,1); showCart(); };
+    window.clearCart = () => { cart = []; showCart(); };
+
+    function checkout() {
+        if(!user) return alert("Войдите в профиль!");
+        if(cart.length === 0) return alert("Корзина пуста!");
+
+        const orderId = Math.floor(Math.random()*9000)+1000;
+        const total = cart.reduce((s, i) => s + (i.price + i.syrups.length*30), 0);
+        const newOrder = {
+            id: orderId,
+            clientName: user.name,
+            phone: user.phone,
+            items: cart.map(i => `${i.name} ${i.syrups.length ? '('+i.syrups.join(',')+')' : ''}`).join(', '),
+            total: total,
+            status: 'new',
+            rawItems: [...cart]
+        };
+
+        const orders = JSON.parse(localStorage.getItem('staffOrders') || '[]');
+        orders.unshift(newOrder);
+        localStorage.setItem('staffOrders', JSON.stringify(orders));
+        
+        // Сохраняем в историю пользователя
+        let history = JSON.parse(localStorage.getItem(`history_${user.phone}`) || '[]');
+        history.unshift(newOrder);
+        localStorage.setItem(`history_${user.phone}`, JSON.stringify(history));
+
+        alert("Заказ принят!");
+        cart = [];
+        closeModals();
+    }
+
+    // --- ПРОФИЛЬ ---
+    function showProfile() {
+        document.getElementById('profileModal').style.display = 'block';
+        if(user) {
+            document.getElementById('authForm').style.display = 'none';
+            document.getElementById('userCabinet').style.display = 'block';
+            document.getElementById('hiName').textContent = `Привет, ${user.name}!`;
+            renderHistory();
+        }
+    }
+
+    function login() {
+        const name = document.getElementById('pName').value;
+        const phone = document.getElementById('pPhone').value;
+        if(!name || !phone) return alert("Заполните данные!");
+        user = { name, phone };
+        localStorage.setItem('user', JSON.stringify(user));
+        showProfile();
+    }
+
+    function renderHistory() {
+        const history = JSON.parse(localStorage.getItem(`history_${user.phone}`) || '[]');
+        const container = document.getElementById('history');
+        container.innerHTML = history.map(h => `
+            <div style="font-size:12px; border-bottom:1px solid #333; padding:10px 0;">
+                Заказ #${h.id} - ${h.total}₽ <br> <span style="color:#888">${h.items}</span>
+            </div>
+        `).join('');
+        
+        if(history.length > 0) {
+            document.getElementById('repeatBtn').style.display = 'block';
+            document.getElementById('repeatBtn').onclick = () => {
+                cart = [...history[0].rawItems];
+                showCart();
+            };
+        }
+    }
+
+    function setCat(c) { currentCat = c; renderMenu(); }
+    function closeModals() { document.querySelectorAll('.modal').forEach(m => m.style.display='none'); }
+
+    // Проверка готовности
+    setInterval(() => {
+        const orders = JSON.parse(localStorage.getItem('staffOrders') || '[]');
+        const myReadyOrder = orders.find(o => o.phone === user?.phone && o.status === 'ready');
+        if(myReadyOrder) {
+            document.getElementById('readyBanner').style.display = 'block';
+        }
+    }, 3000);
+
+    init3D();
+    renderMenu();
+</script>
+</body>
+</html>
